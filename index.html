@@ -103,7 +103,7 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 const $ = id => document.getElementById(id), O = ['ten', 'tuoi', 'the', 'phong', 'giuong'];
 const API = self.API_DIEM_DANH || ''; // có giá trị khi trang đặt ngoài Google
 const THAT = API || typeof google !== 'undefined' && google.script && google.script.run; // chạy thật, không phải bản xem thử
-let anh = null, vt = null, loiVT = '', luong = null, dangGui = false;
+let anh = null, vt = null, loiVT = '', luong = null, dangGui = false, daChan = false;
 
 /* Nhớ thông tin */
 const giu = () => { try { if ($('nho').checked) localStorage.setItem('diemdanh', JSON.stringify(doc())); else localStorage.removeItem('diemdanh'); } catch (e) {} };
@@ -135,6 +135,34 @@ const TD_LA = (() => {
   return co ? co[0] : navigator.brave ? 'Brave' : /; wv\)/.test(u) ? 'bên trong ứng dụng' : '';
 })();
 const TRONG_APP = THAT && TD_LA;
+
+/* Tab ẩn danh trên iPhone (mọi trình duyệt) và Safari: bộ nhớ mất khi đóng tab nên mã máy không giữ được, vì vậy không cho điểm danh.
+   Cách nhận biết tham khảo detectIncognito của Joe Rutkowski (giấy phép MIT). Không chắc chắn thì coi là tab thường, để không chặn nhầm. */
+const AN_DANH = (async () => {
+  if (!THAT || TRONG_APP) return false;
+  const cho = ms => new Promise(x => setTimeout(x, ms));
+  try {
+    if (!/Chrome\//.test(navigator.userAgent)) { // nhân WebKit: mọi trình duyệt trên iPhone và Safari trên máy tính
+      const thu = async () => {
+        if (navigator.storage && navigator.storage.getDirectory) {
+          try { await navigator.storage.getDirectory(); return false; } catch (e) { return /unknown transient reason/i.test(String(e && e.message || e)) || !!e && e.name === 'UnknownError'; }
+        }
+        return new Promise(xong => { // iOS cũ: tab ẩn danh không lưu được Blob vào IndexedDB
+          const ten = 'thu' + Math.random(), y = indexedDB.open(ten, 1);
+          y.onerror = () => xong(false);
+          y.onupgradeneeded = () => {
+            const db = y.result; let an = false;
+            try { db.createObjectStore('t', { autoIncrement: true }).put(new Blob()); } catch (e) { an = /not yet supported/i.test(String(e && e.message || e)); }
+            db.close(); indexedDB.deleteDatabase(ten); xong(an);
+          };
+        });
+      };
+      if (!await thu()) return false;
+      await cho(400); return await thu(); // thử lại lần nữa cho chắc
+    }
+    return false; // Chrome trên Android không để lộ dấu hiệu chắc chắn
+  } catch (e) { return false; }
+})();
 if (TRONG_APP && /\bLine\//i.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search)) location.replace(location.pathname + '?openExternalBrowser=1');
 
 /* Camera */
@@ -237,11 +265,12 @@ async function guiLenMay(d) { // mạng chập chờn hoặc đông người: t�
 }
 $('phieu').onsubmit = async e => {
   e.preventDefault(); if (dangGui) return;
-  if (TRONG_APP) return;
+  if (daChan) return;
   const d = doc(); loi(''); if (!kiemTra(d)) return;
   if (!anh) { loi('Chưa có ảnh. Hãy chụp ảnh khuôn mặt trước.'); $('khung').scrollIntoView({ block: 'center' }); return; }
   dangGui = true; $('gui').disabled = true; $('gui').textContent = 'Đang gửi…'; giu();
   try {
+    if (await AN_DANH) return;
     if (THAT && (!vt || loiVT || Date.now() - vt.luc > 60000) && !await layVT()) return loi('Cần có vị trí mới điểm danh được.');
     const tem = dongDau(d);
     if (!THAT) return xong(d, tem, null);
@@ -268,17 +297,21 @@ try { dien(JSON.parse(localStorage.getItem('diemdanh') || '{}')); } catch (e) {}
 if (self.claude && claude.hot && claude.hot.ready) claude.hot.ready(d => dien(d || {}));
 const homNay = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
 $('ngay').textContent = homNay;
-if (TRONG_APP) {
-  $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('chep').hidden = false;
-  $('xtieude').textContent = 'Hãy mở bằng Safari hoặc Chrome';
-  $('xchitiet').textContent = 'App không nhận điểm danh từ trình duyệt ' + TD_LA + '. Sao chép link bên dưới rồi dán vào Safari hoặc Chrome.';
+function chan(tieuDe, chiTiet) {
+  daChan = true; tatCam();
+  $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('chep').hidden = false; $('nguoikhac').hidden = true;
+  $('xtieude').textContent = tieuDe; $('xchitiet').textContent = chiTiet;
   $('chep').onclick = async () => {
     const link = location.origin + location.pathname;
     try { await navigator.clipboard.writeText(link); $('chep').textContent = 'Đã sao chép link'; } catch (e) { $('xchitiet').textContent = 'Mở Safari hoặc Chrome rồi gõ địa chỉ: ' + link; }
   };
-} else layVT();
+}
+if (TRONG_APP) chan('Hãy mở bằng Safari hoặc Chrome', 'App không nhận điểm danh từ trình duyệt ' + TD_LA + '. Sao chép link bên dưới rồi dán vào Safari hoặc Chrome.');
+else layVT();
+AN_DANH.then(x => { if (x) chan('Hãy tắt chế độ ẩn danh', 'App không nhận điểm danh từ tab ẩn danh (Riêng tư). Sao chép link bên dưới, chuyển sang tab thường của Safari hoặc Chrome rồi dán vào.'); });
 if (THAT && !TRONG_APP) goi('thongTin', MAY).then(t => {
   if (t.dangNhap) $('taikhoan').textContent = ' Mỗi tài khoản Google cũng chỉ dùng cho một người, app lưu một mã ẩn danh của tài khoản.';
+  if (daChan) return;
   if (t.chuaDangNhap) loi('Bạn chưa đăng nhập Google. Hãy mở link bằng Chrome hoặc Safari, đăng nhập Google rồi thử lại.');
   if (t.da) { $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('xtieude').textContent = 'Đã điểm danh hôm nay'; $('xchitiet').textContent = t.da; }
   document.title = $('tieude').textContent = 'Điểm danh ' + (/^ký túc xá$/i.test(t.ten) ? 'ký túc xá' : t.ten);
