@@ -93,6 +93,7 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 <div class="xong" id="xong" hidden>
   <img id="anhxong" alt="Ảnh điểm danh có đóng dấu tên, phòng và giờ">
   <div><h2 id="xtieude" tabindex="-1">Đã điểm danh</h2><p id="xchitiet"></p>
+  <button type="button" id="chep" hidden>Sao chép link</button>
   <button type="button" class="sub" id="nguoikhac">Xem thử lại từ đầu</button></div>
 </div>
 </div></section>
@@ -124,11 +125,17 @@ const KIEU = (() => { // đặc điểm của điện thoại, dùng để nhậ
     (navigator.userAgent.match(/iPhone|iPad|Android|Mac OS X|Windows/) || [''])[0]];
   return bam(coBan) + '-' + bam([...coBan, navigator.hardwareConcurrency, (navigator.language || '').slice(0, 2), q('(prefers-color-scheme:dark)'), q('(prefers-reduced-motion:reduce)')]);
 })();
-/* Trình duyệt bên trong Zalo, LINE, Facebook có bộ nhớ riêng: gắn số thẻ vào đó thì hôm sau mở bằng Chrome sẽ bị từ chối */
-const TRONG_APP = THAT && /Zalo|\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+/* Chỉ nhận Safari và Chrome. Trình duyệt khác, hoặc trang mở trong Zalo, LINE, Facebook, thì không cho điểm danh */
+const TD_LA = (() => {
+  const u = navigator.userAgent, hieu = ((navigator.userAgentData || {}).brands || []).map(b => b.brand).join(' ');
+  const ds = [['Cốc Cốc', /coc_?coc|c[oố]c c[oố]c/i], ['Zalo', /Zalo/i], ['LINE', /\bLine\//i], ['Facebook', /FBAN|FBAV|FB_IAB/], ['Instagram', /Instagram/], ['WeChat', /MicroMessenger/],
+    ['Edge', /\bEdg(e|A|iOS)?\/|Microsoft Edge/], ['Firefox', /Firefox|FxiOS|Focus\//], ['Opera', /\bOP(R|T|iOS|X)\/|Opera/], ['Samsung Internet', /SamsungBrowser|Samsung Internet/], ['DuckDuckGo', /DuckDuckGo|\bDdg\//],
+    ['UC Browser', /UCBrowser|UCWEB/], ['Vivaldi', /Vivaldi/], ['Yandex', /YaBrowser/], ['của Xiaomi', /MiuiBrowser/], ['của Huawei', /HuaweiBrowser/], ['của Oppo', /HeyTapBrowser/], ['của Vivo', /VivoBrowser/], ['QQ', /QQBrowser/]];
+  const co = ds.find(d => d[1].test(u) || d[1].test(hieu));
+  return co ? co[0] : navigator.brave ? 'Brave' : /; wv\)/.test(u) ? 'bên trong ứng dụng' : '';
+})();
+const TRONG_APP = THAT && TD_LA;
 if (TRONG_APP && /\bLine\//i.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search)) location.replace(location.pathname + '?openExternalBrowser=1');
-
-const BAO_APP = 'Bạn đang mở trong Zalo, LINE hoặc Facebook. Hãy sao chép link và mở bằng Safari hoặc Chrome thì mới điểm danh được.';
 
 /* Camera */
 function hienCam(t) { // 'dong' | 'mo' | 'xong'
@@ -230,7 +237,7 @@ async function guiLenMay(d) { // mạng chập chờn hoặc đông người: t�
 }
 $('phieu').onsubmit = async e => {
   e.preventDefault(); if (dangGui) return;
-  if (TRONG_APP) return loi(BAO_APP);
+  if (TRONG_APP) return;
   const d = doc(); loi(''); if (!kiemTra(d)) return;
   if (!anh) { loi('Chưa có ảnh. Hãy chụp ảnh khuôn mặt trước.'); $('khung').scrollIntoView({ block: 'center' }); return; }
   dangGui = true; $('gui').disabled = true; $('gui').textContent = 'Đang gửi…'; giu();
@@ -261,8 +268,16 @@ try { dien(JSON.parse(localStorage.getItem('diemdanh') || '{}')); } catch (e) {}
 if (self.claude && claude.hot && claude.hot.ready) claude.hot.ready(d => dien(d || {}));
 const homNay = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
 $('ngay').textContent = homNay;
-if (TRONG_APP) loi(BAO_APP); else layVT();
-if (THAT) goi('thongTin', MAY).then(t => {
+if (TRONG_APP) {
+  $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('chep').hidden = false;
+  $('xtieude').textContent = 'Hãy mở bằng Safari hoặc Chrome';
+  $('xchitiet').textContent = 'App không nhận điểm danh từ trình duyệt ' + TD_LA + '. Sao chép link bên dưới rồi dán vào Safari hoặc Chrome.';
+  $('chep').onclick = async () => {
+    const link = location.origin + location.pathname;
+    try { await navigator.clipboard.writeText(link); $('chep').textContent = 'Đã sao chép link'; } catch (e) { $('xchitiet').textContent = 'Mở Safari hoặc Chrome rồi gõ địa chỉ: ' + link; }
+  };
+} else layVT();
+if (THAT && !TRONG_APP) goi('thongTin', MAY).then(t => {
   if (t.dangNhap) $('taikhoan').textContent = ' Mỗi tài khoản Google cũng chỉ dùng cho một người, app lưu một mã ẩn danh của tài khoản.';
   if (t.chuaDangNhap) loi('Bạn chưa đăng nhập Google. Hãy mở link bằng Chrome hoặc Safari, đăng nhập Google rồi thử lại.');
   if (t.da) { $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('xtieude').textContent = 'Đã điểm danh hôm nay'; $('xchitiet').textContent = t.da; }
