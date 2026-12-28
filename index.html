@@ -48,6 +48,8 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 .nho{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}.nho input{width:22px;height:22px;accent-color:#0b4ea2;flex:none;margin:0}
 #gui{min-height:56px;font-size:18px}
 .loi{margin:0;color:var(--red);font-weight:600}
+.dongtac{position:absolute;inset:auto 12px 104px;margin:0;background:#fff;color:#1b1a16;border-radius:8px;padding:10px 14px;font-weight:700;font-size:18px;line-height:1.3;text-align:center;box-shadow:0 3px 0 #0005}
+.buoc{background:var(--enamel);color:#fff;border-radius:8px;padding:14px 16px}.buoc b{display:block;font:700 24px/1.15 var(--num)}.buoc p{margin:4px 0 0;line-height:1.45}
 .luu{margin:0;font-size:15px;line-height:1.45}
 .rieng{margin:0;font-size:14px;color:var(--mut);line-height:1.5}
 .xong{background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;max-width:520px;margin:auto}
@@ -61,9 +63,10 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 <main id="man">
   <div class="khung" id="khung">
     <div class="cua" aria-hidden="true"><i></i><i></i></div>
-    <video id="video" playsinline muted hidden></video>
+    <video id="video" playsinline muted autoplay hidden></video>
     <img id="anh" alt="Ảnh vừa chụp" hidden>
     <div class="bien" aria-hidden="true"><b id="b1">Phòng</b><span id="b2">Giường</span></div>
+    <p class="dongtac" id="dongtac" role="status" hidden></p>
     <div class="nut">
       <p id="camloi" role="status" hidden></p>
       <button type="button" id="mocam">Chụp ảnh khuôn mặt</button>
@@ -84,10 +87,11 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
       <button type="button" class="sub" id="layvt">Lấy vị trí</button>
     </div>
     <label class="nho"><input type="checkbox" id="nho" checked>Nhớ thông tin trên máy này cho lần sau</label>
-    <p class="luu"><b>Số thẻ gắn với trình duyệt dùng lần đầu.</b> Những lần sau phải mở bằng đúng điện thoại và trình duyệt này. Đừng dùng tab ẩn danh.</p>
+    <p class="luu"><b>Chỉ điểm danh cho chính mình.</b> Lần đầu, số thẻ sẽ gắn với điện thoại này và Face ID hoặc vân tay của bạn. Mỗi điện thoại chỉ giữ được một khóa: đăng ký hộ người khác thì khóa của bạn sẽ mất.</p>
+    <div class="buoc" id="buoc" role="status" hidden><b>Bước cuối</b><p id="buocchu"></p></div>
     <p class="loi" id="loi" role="alert" hidden></p>
     <button id="gui">Điểm danh</button>
-    <p class="rieng">Mỗi điện thoại chỉ điểm danh cho một người, và phải đứng trong khu vực ký túc xá.<span id="taikhoan"></span> Ảnh, vị trí, mã máy và thông tin trên chỉ dùng để điểm danh, chỉ người quản lý xem được.</p>
+    <p class="rieng">Phải đứng trong khu vực ký túc xá.<span id="taikhoan"></span> Ảnh, vị trí, mã máy và thông tin trên chỉ dùng để điểm danh, chỉ người quản lý xem được. Dữ liệu Face ID và vân tay không rời khỏi điện thoại của bạn.</p>
   </form>
 </main>
 <div class="xong" id="xong" hidden>
@@ -104,6 +108,7 @@ const $ = id => document.getElementById(id), O = ['ten', 'tuoi', 'the', 'phong',
 const API = self.API_DIEM_DANH || ''; // có giá trị khi trang đặt ngoài Google
 const THAT = API || typeof google !== 'undefined' && google.script && google.script.run; // chạy thật, không phải bản xem thử
 let anh = null, vt = null, loiVT = '', luong = null, dangGui = false, daChan = false;
+let ve = null, anhVe = null, cho = null, khoaXong = null; // vé kèm động tác, vé của ảnh đã chụp, bước chờ Face ID, chữ ký đã có
 
 /* Nhớ thông tin */
 const giu = () => { try { if ($('nho').checked) localStorage.setItem('diemdanh', JSON.stringify(doc())); else localStorage.removeItem('diemdanh'); } catch (e) {} };
@@ -169,31 +174,40 @@ if (TRONG_APP && /\bLine\//i.test(navigator.userAgent) && !/openExternalBrowser/
 function hienCam(t) { // 'dong' | 'mo' | 'xong'
   $('video').hidden = t !== 'mo'; $('chup').hidden = t !== 'mo';
   $('anh').hidden = t !== 'xong'; $('chuplai').hidden = t !== 'xong'; $('mocam').hidden = t !== 'dong';
-  $('khung').classList.toggle('mo', t !== 'dong');
+  $('khung').classList.toggle('mo', t !== 'dong'); $('dongtac').hidden = t !== 'mo';
 }
 function tatCam() { if (luong) luong.getTracks().forEach(t => t.stop()); luong = null; $('video').srcObject = null; }
 function baoCam(s) { $('camloi').textContent = s; $('camloi').hidden = !s; }
-let dungTep = !THAT || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia;
+const dungTep = !THAT; // app thật chỉ nhận ảnh chụp trực tiếp, không cho chọn ảnh có sẵn
+const veConHan = v => v && Date.now() - v.luc < 540000;
+function nhanVe(v) { if (v && v.ma) ve = { ma: v.ma, dongTac: v.dongTac, luc: Date.now() }; }
 async function moCam() {
   baoCam('');
-  if (dungTep) return $('tep').click();
+  if (dungTep) { $('dongtac').textContent = 'Khi chụp, hãy giơ 3 ngón tay cạnh mặt'; return $('tep').click(); }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return baoCam('Trình duyệt này không mở được camera. Hãy mở link bằng Safari hoặc Chrome.');
+  $('mocam').disabled = $('chuplai').disabled = true;
   try {
+    if (!veConHan(ve)) try { nhanVe(await goi('xinVe', MAY)); } catch (e) {}
+    if (!veConHan(ve)) return baoCam('Chưa kết nối được. Kiểm tra mạng rồi thử lại.');
     luong = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
-    $('video').srcObject = luong; await $('video').play(); hienCam('mo');
+    $('dongtac').textContent = 'Hãy ' + ve.dongTac + ', rồi bấm nút đỏ';
+    const v = $('video'); v.srcObject = luong; hienCam('mo'); // hiện khung trước khi phát: iPhone có thể không phát video đang ẩn
+    v.play().catch(() => {});
+    for (let i = 0; i < 50 && !v.videoWidth; i++) await ngung(100);
+    if (!v.videoWidth) throw Error('không có hình');
   } catch (e) {
-    tatCam(); dungTep = true; hienCam('dong');
-    $('mocam').textContent = 'Mở ứng dụng camera';
-    baoCam('Trình duyệt chưa cho dùng camera. Bấm nút dưới để chụp bằng ứng dụng camera của máy.');
-  }
+    tatCam(); hienCam('dong');
+    baoCam(e.name === 'NotAllowedError' ? 'Trang chưa được dùng camera. Mở Cài đặt của máy, cho phép camera cho Safari hoặc Chrome, rồi tải lại trang.' : 'Chưa mở được camera. Đóng các ứng dụng khác đang dùng camera, rồi tải lại trang.');
+  } finally { $('mocam').disabled = $('chuplai').disabled = false; }
 }
 function cat(nguon, w, h, lat) { // cắt vuông 800x800
   const c = document.createElement('canvas'), x = c.getContext('2d'), s = Math.min(w, h); c.width = c.height = 800;
   if (lat) { x.translate(800, 0); x.scale(-1, 1); }
   x.drawImage(nguon, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 800, 800);
-  anh = c; $('anh').src = c.toDataURL('image/jpeg', .85); hienCam('xong'); loi('');
+  anh = c; anhVe = ve; boCho(); $('anh').src = c.toDataURL('image/jpeg', .85); hienCam('xong'); loi('');
 }
 $('mocam').onclick = moCam;
-$('chuplai').onclick = () => { if (!dungTep) { anh = null; hienCam('dong'); } moCam(); };
+$('chuplai').onclick = () => { if (!dungTep) { anh = null; ve = null; boCho(); hienCam('dong'); } moCam(); };
 $('chup').onclick = () => { const v = $('video'); if (!v.videoWidth) return; cat(v, v.videoWidth, v.videoHeight, true); tatCam(); };
 $('tep').onchange = () => {
   const f = $('tep').files[0]; $('tep').value = ''; if (!f) return;
@@ -245,10 +259,11 @@ function kiemTra(d) {
 }
 function dongDau(d) { // in tên, phòng, giờ và tọa độ lên ảnh
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 800;
-  x.drawImage(anh, 0, 0); x.fillStyle = '#0b4ea2'; x.fillRect(0, 660, 800, 140); x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
-  x.font = '700 38px "Be Vietnam Pro",sans-serif'; x.fillText(d.ten, 24, 706, 752);
-  x.font = '600 25px "Be Vietnam Pro",sans-serif'; x.fillText('Phòng ' + d.phong + '  ·  Giường ' + d.giuong + '  ·  Thẻ ' + d.the, 24, 744, 752);
-  x.fillText(new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) + (vt ? '  ·  ' + vt.lat.toFixed(5) + ', ' + vt.lng.toFixed(5) : ''), 24, 780, 752);
+  x.drawImage(anh, 0, 0); x.fillStyle = '#0b4ea2'; x.fillRect(0, 624, 800, 176); x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
+  x.font = '700 38px "Be Vietnam Pro",sans-serif'; x.fillText(d.ten, 24, 670, 752);
+  x.font = '600 25px "Be Vietnam Pro",sans-serif'; x.fillText('Phòng ' + d.phong + '  ·  Giường ' + d.giuong + '  ·  Thẻ ' + d.the, 24, 708, 752);
+  x.fillText(new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) + (vt ? '  ·  ' + vt.lat.toFixed(5) + ', ' + vt.lng.toFixed(5) : ''), 24, 744, 752);
+  if (anhVe) x.fillText('Phải ' + anhVe.dongTac, 24, 780, 752);
   return c.toDataURL('image/jpeg', .82);
 }
 const goi = async (ham, d) => {
@@ -259,31 +274,76 @@ const goi = async (ham, d) => {
     const j = await r.json(); if (j.hong) throw Error('Máy chủ lỗi'); return j.kq;
   } finally { clearTimeout(t); }
 };
-const cho = ms => new Promise(r => setTimeout(r, ms));
+const ngung = ms => new Promise(r => setTimeout(r, ms));
 async function guiLenMay(d) { // mạng chập chờn hoặc đông người: tự thử lại 2 lần
-  for (let i = 0; ; i++) try { return await goi('guiDiemDanh', d); } catch (e) { if (i === 2) throw e; $('gui').textContent = 'Đang gửi lại…'; await cho(1500 + Math.random() * 3000); }
+  for (let i = 0; ; i++) try { return await goi('guiDiemDanh', d); } catch (e) { if (i === 2) throw e; $('gui').textContent = 'Đang gửi lại…'; await ngung(1500 + Math.random() * 3000); }
+}
+/* Face ID hoặc vân tay: điện thoại giữ khóa bí mật, chỉ gửi chữ ký */
+const b64 = b => { let t = ''; new Uint8Array(b).forEach(x => { t += String.fromCharCode(x); }); return btoa(t); };
+const tuB64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+function layAuthData(ao) { // lấy phần authData trong gói đăng ký (CBOR)
+  const b = new Uint8Array(ao), k = [0x68, 0x61, 0x75, 0x74, 0x68, 0x44, 0x61, 0x74, 0x61];
+  for (let i = 0; i < b.length - 12; i++) if (k.every((x, n) => b[i + n] === x)) {
+    const p = i + 9; if (b[p] === 0x58) return b.slice(p + 2, p + 2 + b[p + 1]); if (b[p] === 0x59) return b.slice(p + 3, p + 3 + b[p + 1] * 256 + b[p + 2]);
+  }
+  throw Error('authData');
+}
+async function kyKhoa(d) { // phải gọi ngay khi bấm nút, trước mọi lệnh chờ, thì iPhone mới cho hiện Face ID
+  const thach = new TextEncoder().encode(anhVe.ma), rp = location.hostname;
+  if (cho.can === 'tao') {
+    const c = await navigator.credentials.create({ publicKey: {
+      rp: { id: rp, name: document.title }, challenge: thach, timeout: 90000, attestation: 'none',
+      user: { id: new TextEncoder().encode('diem-danh-ktx'), name: d.the.toUpperCase(), displayName: d.ten }, // cùng một mã cho mọi người: mỗi điện thoại chỉ giữ được một khóa
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }], excludeCredentials: cho.loaiTru.map(i => ({ type: 'public-key', id: tuB64(i), transports: ['internal'] })),
+      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', requireResidentKey: true, userVerification: 'required' } } });
+    return { id: c.id, cd: b64(c.response.clientDataJSON), ad: b64(layAuthData(c.response.attestationObject)) };
+  }
+  const c = await navigator.credentials.get({ publicKey: { rpId: rp, challenge: thach, timeout: 90000, userVerification: 'required', allowCredentials: [{ type: 'public-key', id: tuB64(cho.id), transports: ['internal'] }] } });
+  return { id: c.id, cd: b64(c.response.clientDataJSON), ad: b64(c.response.authenticatorData), ck: b64(c.response.signature) };
+}
+function boCho() { cho = null; khoaXong = null; $('buoc').hidden = true; if (!dangGui) $('gui').textContent = 'Điểm danh'; }
+function loiKhoa(e) {
+  if (e && e.name === 'InvalidStateError') return 'Điện thoại này đã đăng ký cho người khác. Mỗi điện thoại chỉ điểm danh được cho một người.';
+  if (e && e.name === 'NotAllowedError') return cho.can === 'tao' ? 'Chưa đăng ký được Face ID hoặc vân tay. Bấm lại để thử. iPhone cần bật Chuỗi khóa iCloud, Android cần có khóa màn hình.' : 'Chưa xác nhận được. Bấm lại để thử. Nếu máy không còn khóa của bạn, hãy gặp người quản lý.';
+  return 'Điện thoại này chưa dùng được Face ID hoặc vân tay trên web. Hãy bật khóa màn hình, cập nhật máy, hoặc gặp người quản lý.';
 }
 $('phieu').onsubmit = async e => {
   e.preventDefault(); if (dangGui) return;
   if (daChan) return;
   const d = doc(); loi(''); if (!kiemTra(d)) return;
   if (!anh) { loi('Chưa có ảnh. Hãy chụp ảnh khuôn mặt trước.'); $('khung').scrollIntoView({ block: 'center' }); return; }
-  dangGui = true; $('gui').disabled = true; $('gui').textContent = 'Đang gửi…'; giu();
+  if (THAT && !veConHan(anhVe)) { anh = null; ve = null; boCho(); hienCam('dong'); loi('Ảnh đã quá lâu. Hãy chụp lại.'); $('khung').scrollIntoView({ block: 'center' }); return; }
+  dangGui = true; $('gui').disabled = true; giu();
   try {
+    if (cho && !khoaXong) {
+      $('gui').textContent = 'Đang chờ xác nhận…';
+      try { khoaXong = await kyKhoa(d); } catch (err) { return loi(loiKhoa(err)); }
+    }
+    $('gui').textContent = 'Đang gửi…';
     if (await AN_DANH) return;
-    if (THAT && (!vt || loiVT || Date.now() - vt.luc > 60000) && !await layVT()) return loi('Cần có vị trí mới điểm danh được.');
+    if (THAT && (!vt || loiVT || Date.now() - vt.luc > 90000) && !await layVT()) return loi('Cần có vị trí mới điểm danh được.');
+    if (THAT && !cho) {
+      const b = await goi('chuanBi', { the: d.the, may: MAY, kieu: KIEU });
+      if (!b || !b.ok) return loi(b && b.loi || 'Chưa gửi được. Hãy thử lại.');
+      if (b.can) {
+        cho = b; $('buoc').hidden = false;
+        $('buocchu').textContent = b.can === 'tao' ? 'Đăng ký chính chủ: điện thoại sẽ hỏi Face ID, vân tay hoặc mã khóa màn hình để lưu khóa cho số thẻ ' + d.the.toUpperCase() + '. Từ lần sau, chỉ chủ điện thoại này mới điểm danh được cho số thẻ đó.'
+          : 'Xác nhận chính chủ bằng Face ID, vân tay hoặc mã khóa màn hình.';
+        return;
+      }
+    }
     const tem = dongDau(d);
     if (!THAT) return xong(d, tem, null);
-    const kq = await guiLenMay({ ...d, anh: tem, lat: vt.lat, lng: vt.lng, sai: vt.sai, may: MAY, kieu: KIEU });
-    if (!kq || !kq.ok) return loi(kq && kq.loi || 'Chưa gửi được. Hãy thử lại.');
+    const kq = await guiLenMay({ ...d, anh: tem, lat: vt.lat, lng: vt.lng, sai: vt.sai, may: MAY, kieu: KIEU, ve: anhVe.ma, khoa: khoaXong });
+    if (!kq || !kq.ok) { boCho(); return loi(kq && kq.loi || 'Chưa gửi được. Hãy thử lại.'); }
     xong(d, tem, kq);
-  } catch (err) { loi('Chưa gửi được. Kiểm tra mạng rồi bấm Điểm danh lần nữa.'); }
-  finally { dangGui = false; $('gui').disabled = false; $('gui').textContent = 'Điểm danh'; }
+  } catch (err) { loi('Chưa gửi được. Kiểm tra mạng rồi bấm lại lần nữa.'); }
+  finally { dangGui = false; $('gui').disabled = false; $('gui').textContent = !cho ? 'Điểm danh' : khoaXong ? 'Gửi lại' : cho.can === 'tao' ? 'Đăng ký bằng Face ID hoặc vân tay' : 'Xác nhận bằng Face ID hoặc vân tay'; }
 };
 function xong(d, tem, kq) {
   $('anhxong').src = tem; $('man').hidden = true; $('xong').hidden = false;
   $('xtieude').textContent = kq ? 'Đã điểm danh lúc ' + kq.gio : 'Xem thử thành công';
-  $('xchitiet').textContent = kq ? d.ten + ', ngày ' + kq.ngay + '.' + ' Cách ký túc xá ' + kq.cach + ' m. Lần sau hãy dùng đúng điện thoại và trình duyệt này.'
+  $('xchitiet').textContent = kq ? d.ten + ', ngày ' + kq.ngay + '.' + ' Cách ký túc xá ' + kq.cach + ' m.'
     : 'Đây là màn hình học sinh thấy sau khi điểm danh. Bản xem thử không lưu và không gửi gì đi.';
   $('xtieude').focus(); scrollTo(0, 0);
 }
@@ -291,7 +351,7 @@ $('nguoikhac').hidden = !!THAT;
 $('nguoikhac').onclick = () => { $('xong').hidden = true; $('man').hidden = false; O.forEach(k => { $(k).value = ''; loiO(k, ''); }); bien(); anh = null; hienCam('dong'); $('ten').focus({ preventScroll: true }); scrollTo(0, 0); };
 
 /* Khởi động */
-O.forEach(k => $(k).addEventListener('input', () => { bien(); loiO(k, ''); giu(); if (self.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(() => doc()); }));
+O.forEach(k => $(k).addEventListener('input', () => { bien(); loiO(k, ''); boCho(); giu(); if (self.claude && claude.hot && claude.hot.snapshot) claude.hot.snapshot(() => doc()); }));
 $('nho').onchange = giu;
 try { dien(JSON.parse(localStorage.getItem('diemdanh') || '{}')); } catch (e) {}
 if (self.claude && claude.hot && claude.hot.ready) claude.hot.ready(d => dien(d || {}));
@@ -311,6 +371,7 @@ else layVT();
 AN_DANH.then(x => { if (x) chan('Hãy tắt chế độ ẩn danh', 'App không nhận điểm danh từ tab ẩn danh (Riêng tư). Sao chép link bên dưới, chuyển sang tab thường của Safari hoặc Chrome rồi dán vào.'); });
 if (THAT && !TRONG_APP) goi('thongTin', MAY).then(t => {
   if (t.dangNhap) $('taikhoan').textContent = ' Mỗi tài khoản Google cũng chỉ dùng cho một người, app lưu một mã ẩn danh của tài khoản.';
+  nhanVe(t.ve);
   if (daChan) return;
   if (t.chuaDangNhap) loi('Bạn chưa đăng nhập Google. Hãy mở link bằng Chrome hoặc Safari, đăng nhập Google rồi thử lại.');
   if (t.da) { $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('xtieude').textContent = 'Đã điểm danh hôm nay'; $('xchitiet').textContent = t.da; }
