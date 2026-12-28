@@ -48,6 +48,7 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 .nho{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}.nho input{width:22px;height:22px;accent-color:#0b4ea2;flex:none;margin:0}
 #gui{min-height:56px;font-size:18px}
 .loi{margin:0;color:var(--red);font-weight:600}
+.luu{margin:0;font-size:15px;line-height:1.45}
 .rieng{margin:0;font-size:14px;color:var(--mut);line-height:1.5}
 .xong{background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;max-width:520px;margin:auto}
 .xong img{display:block;width:100%}
@@ -83,6 +84,7 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
       <button type="button" class="sub" id="layvt">Lấy vị trí</button>
     </div>
     <label class="nho"><input type="checkbox" id="nho" checked>Nhớ thông tin trên máy này cho lần sau</label>
+    <p class="luu"><b>Số thẻ gắn với trình duyệt dùng lần đầu.</b> Những lần sau phải mở bằng đúng điện thoại và trình duyệt này. Đừng dùng tab ẩn danh.</p>
     <p class="loi" id="loi" role="alert" hidden></p>
     <button id="gui">Điểm danh</button>
     <p class="rieng">Mỗi điện thoại chỉ điểm danh cho một người, và phải đứng trong khu vực ký túc xá.<span id="taikhoan"></span> Ảnh, vị trí, mã máy và thông tin trên chỉ dùng để điểm danh, chỉ người quản lý xem được.</p>
@@ -116,10 +118,17 @@ const MAY = (() => {
     return localStorage.getItem('mamay') || '';
   } catch (e) { return ''; }
 })();
-const KIEU = (() => { // kiểu máy: chỉ để ghi chú khi nghi hai người dùng chung một máy
-  const s = [navigator.userAgent, screen.width, screen.height, devicePixelRatio, navigator.language, navigator.hardwareConcurrency, navigator.maxTouchPoints].join('|');
-  let h = 5381; for (const c of s) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36);
+const KIEU = (() => { // đặc điểm của điện thoại, dùng để nhận ra một máy mở bằng nhiều trình duyệt. Phần đầu giống nhau ở mọi trình duyệt trên cùng máy, phần sau chi tiết hơn
+  const bam = a => { let h = 5381; for (const c of a.join('|')) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+  const q = x => matchMedia(x).matches, coBan = [Math.min(screen.width, screen.height), Math.max(screen.width, screen.height), devicePixelRatio.toFixed(1), navigator.maxTouchPoints > 0,
+    (navigator.userAgent.match(/iPhone|iPad|Android|Mac OS X|Windows/) || [''])[0]];
+  return bam(coBan) + '-' + bam([...coBan, navigator.hardwareConcurrency, (navigator.language || '').slice(0, 2), q('(prefers-color-scheme:dark)'), q('(prefers-reduced-motion:reduce)')]);
 })();
+/* Trình duyệt bên trong Zalo, LINE, Facebook có bộ nhớ riêng: gắn số thẻ vào đó thì hôm sau mở bằng Chrome sẽ bị từ chối */
+const TRONG_APP = THAT && /Zalo|\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+if (TRONG_APP && /\bLine\//i.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search)) location.replace(location.pathname + '?openExternalBrowser=1');
+
+const BAO_APP = 'Bạn đang mở trong Zalo, LINE hoặc Facebook. Hãy sao chép link và mở bằng Safari hoặc Chrome thì mới điểm danh được.';
 
 /* Camera */
 function hienCam(t) { // 'dong' | 'mo' | 'xong'
@@ -221,6 +230,7 @@ async function guiLenMay(d) { // mạng chập chờn hoặc đông người: t�
 }
 $('phieu').onsubmit = async e => {
   e.preventDefault(); if (dangGui) return;
+  if (TRONG_APP) return loi(BAO_APP);
   const d = doc(); loi(''); if (!kiemTra(d)) return;
   if (!anh) { loi('Chưa có ảnh. Hãy chụp ảnh khuôn mặt trước.'); $('khung').scrollIntoView({ block: 'center' }); return; }
   dangGui = true; $('gui').disabled = true; $('gui').textContent = 'Đang gửi…'; giu();
@@ -237,7 +247,7 @@ $('phieu').onsubmit = async e => {
 function xong(d, tem, kq) {
   $('anhxong').src = tem; $('man').hidden = true; $('xong').hidden = false;
   $('xtieude').textContent = kq ? 'Đã điểm danh lúc ' + kq.gio : 'Xem thử thành công';
-  $('xchitiet').textContent = kq ? d.ten + ', ngày ' + kq.ngay + '.' + ' Cách ký túc xá ' + kq.cach + ' m. Hôm nay điện thoại này không điểm danh cho người khác được nữa.'
+  $('xchitiet').textContent = kq ? d.ten + ', ngày ' + kq.ngay + '.' + ' Cách ký túc xá ' + kq.cach + ' m. Lần sau hãy dùng đúng điện thoại và trình duyệt này.'
     : 'Đây là màn hình học sinh thấy sau khi điểm danh. Bản xem thử không lưu và không gửi gì đi.';
   $('xtieude').focus(); scrollTo(0, 0);
 }
@@ -251,7 +261,7 @@ try { dien(JSON.parse(localStorage.getItem('diemdanh') || '{}')); } catch (e) {}
 if (self.claude && claude.hot && claude.hot.ready) claude.hot.ready(d => dien(d || {}));
 const homNay = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
 $('ngay').textContent = homNay;
-layVT();
+if (TRONG_APP) loi(BAO_APP); else layVT();
 if (THAT) goi('thongTin', MAY).then(t => {
   if (t.dangNhap) $('taikhoan').textContent = ' Mỗi tài khoản Google cũng chỉ dùng cho một người, app lưu một mã ẩn danh của tài khoản.';
   if (t.chuaDangNhap) loi('Bạn chưa đăng nhập Google. Hãy mở link bằng Chrome hoặc Safari, đăng nhập Google rồi thử lại.');
