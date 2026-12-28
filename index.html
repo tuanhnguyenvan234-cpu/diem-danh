@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Điểm danh ký túc xá</title>
+<meta name="robots" content="noindex"><title>Điểm danh kí túc xá Huyền Trang</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#15120a);--ink:light-dark(#1b1a16,#f6f0df);--mut:light-dark(#5f5a4c,#b9b098);--wall:light-dark(#f5c542,#4a3705);--wallink:light-dark(#1f1a08,#fff3cf);--enamel:#0b4ea2;--deep:#083a7a;--blue:light-dark(#0b4ea2,#8fbcf5);--line:light-dark(#8d8777,#7d745c);--red:light-dark(#b3201a,#ff9c90);--num:"Barlow Condensed","Arial Narrow",sans-serif}
@@ -56,7 +56,7 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 @media(min-width:760px){.app main{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}form{margin:0}.khung{margin:0;width:100%}}
 </style></head><body>
 <section class="app"><div>
-<header><h1 id="tieude">Điểm danh ký túc xá</h1><p id="ngay"></p></header>
+<header><h1 id="tieude">Điểm danh kí túc xá Huyền Trang</h1><p id="ngay"></p></header>
 <main id="man">
   <div class="khung" id="khung">
     <div class="cua" aria-hidden="true"><i></i><i></i></div>
@@ -256,7 +256,7 @@ if (THAT) goi('thongTin', MAY).then(t => {
   if (t.dangNhap) $('taikhoan').textContent = ' Mỗi tài khoản Google cũng chỉ dùng cho một người, app lưu một mã ẩn danh của tài khoản.';
   if (t.chuaDangNhap) loi('Bạn chưa đăng nhập Google. Hãy mở link bằng Chrome hoặc Safari, đăng nhập Google rồi thử lại.');
   if (t.da) { $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('xtieude').textContent = 'Đã điểm danh hôm nay'; $('xchitiet').textContent = t.da; }
-  $('tieude').textContent = 'Điểm danh ' + (/^ký túc xá$/i.test(t.ten) ? 'ký túc xá' : t.ten);
+  document.title = $('tieude').textContent = 'Điểm danh ' + (/^ký túc xá$/i.test(t.ten) ? 'ký túc xá' : t.ten);
   if (t.tu !== '00:00' || t.den !== '23:59') $('ngay').textContent = homNay + '. Mở từ ' + t.tu + ' đến ' + t.den + (t.mo ? '' : ', hiện đang đóng');
 }).catch(() => {});
 }
