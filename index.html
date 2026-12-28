@@ -139,7 +139,8 @@ const TD_LA = (() => {
   const co = ds.find(d => d[1].test(u) || d[1].test(hieu));
   return co ? co[0] : navigator.brave ? 'Brave' : /; wv\)/.test(u) ? 'bên trong ứng dụng' : '';
 })();
-const TRONG_APP = THAT && TD_LA;
+const MAY_TINH = THAT && !/iPhone|iPod/.test(navigator.userAgent) && !(/Android/.test(navigator.userAgent) && /Mobile/.test(navigator.userAgent)); // máy tính, máy tính bảng: thiết bị thứ hai hay dùng để điểm danh hộ
+const TRONG_APP = THAT && (TD_LA || MAY_TINH);
 
 /* Tab ẩn danh trên iPhone (mọi trình duyệt) và Safari: bộ nhớ mất khi đóng tab nên mã máy không giữ được, vì vậy không cho điểm danh.
    Cách nhận biết tham khảo detectIncognito của Joe Rutkowski (giấy phép MIT). Không chắc chắn thì coi là tab thường, để không chặn nhầm. */
@@ -366,7 +367,8 @@ function chan(tieuDe, chiTiet) {
     try { await navigator.clipboard.writeText(link); $('chep').textContent = 'Đã sao chép link'; } catch (e) { $('xchitiet').textContent = 'Mở Safari hoặc Chrome rồi gõ địa chỉ: ' + link; }
   };
 }
-if (TRONG_APP) chan('Hãy mở bằng Safari hoặc Chrome', 'App không nhận điểm danh từ trình duyệt ' + TD_LA + '. Sao chép link bên dưới rồi dán vào Safari hoặc Chrome.');
+if (MAY_TINH) chan('Hãy mở bằng điện thoại', 'App không nhận điểm danh từ máy tính và máy tính bảng. Nếu bạn đang dùng điện thoại, hãy tắt mục Trang web cho máy tính trong trình duyệt.');
+else if (TRONG_APP) chan('Hãy mở bằng Safari hoặc Chrome', 'App không nhận điểm danh từ trình duyệt ' + TD_LA + '. Sao chép link bên dưới rồi dán vào Safari hoặc Chrome.');
 else layVT();
 AN_DANH.then(x => { if (x) chan('Hãy tắt chế độ ẩn danh', 'App không nhận điểm danh từ tab ẩn danh (Riêng tư). Sao chép link bên dưới, chuyển sang tab thường của Safari hoặc Chrome rồi dán vào.'); });
 if (THAT && !TRONG_APP) goi('thongTin', MAY).then(t => {
