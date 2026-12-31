@@ -141,14 +141,12 @@ const KIEU = (() => { // đặc điểm của điện thoại, dùng để nhậ
     (navigator.userAgent.match(/iPhone|iPad|Android|Mac OS X|Windows/) || [''])[0]];
   return bam(coBan) + '-' + bam([...coBan, navigator.hardwareConcurrency, (navigator.language || '').slice(0, 2), q('(prefers-color-scheme:dark)'), q('(prefers-reduced-motion:reduce)')]);
 })();
-/* Chỉ nhận Safari và Chrome. Trình duyệt khác, hoặc trang mở trong Zalo, LINE, Facebook, thì không cho điểm danh */
+/* Không nhận Cốc Cốc và trang mở bên trong Zalo, LINE, Facebook (ở đó thường không có vị trí, camera hay Face ID). Trình duyệt khác đều được */
 const TD_LA = (() => {
   const u = navigator.userAgent, hieu = ((navigator.userAgentData || {}).brands || []).map(b => b.brand).join(' ');
-  const ds = [['Cốc Cốc', /coc_?coc|c[oố]c c[oố]c/i], ['Zalo', /Zalo/i], ['LINE', /\bLine\//i], ['Facebook', /FBAN|FBAV|FB_IAB/], ['Instagram', /Instagram/], ['WeChat', /MicroMessenger/],
-    ['Edge', /\bEdg(e|A|iOS)?\/|Microsoft Edge/], ['Firefox', /Firefox|FxiOS|Focus\//], ['Opera', /\bOP(R|T|iOS|X)\/|Opera/], ['Samsung Internet', /SamsungBrowser|Samsung Internet/], ['DuckDuckGo', /DuckDuckGo|\bDdg\//],
-    ['UC Browser', /UCBrowser|UCWEB/], ['Vivaldi', /Vivaldi/], ['Yandex', /YaBrowser/], ['của Xiaomi', /MiuiBrowser/], ['của Huawei', /HuaweiBrowser/], ['của Oppo', /HeyTapBrowser/], ['của Vivo', /VivoBrowser/], ['QQ', /QQBrowser/]];
+  const ds = [['Cốc Cốc', /coc_?coc|c[oố]c c[oố]c/i], ['Zalo', /Zalo/i], ['LINE', /\bLine\//i], ['Facebook', /FBAN|FBAV|FB_IAB/], ['Instagram', /Instagram/], ['WeChat', /MicroMessenger/]];
   const co = ds.find(d => d[1].test(u) || d[1].test(hieu));
-  return co ? co[0] : navigator.brave ? 'Brave' : /; wv\)/.test(u) ? 'bên trong ứng dụng' : '';
+  return co ? co[0] : /; wv\)/.test(u) ? 'bên trong ứng dụng' : '';
 })();
 const MAY_TINH = THAT && !/iPhone|iPod/.test(navigator.userAgent) && !(/Android/.test(navigator.userAgent) && /Mobile/.test(navigator.userAgent)); // máy tính, máy tính bảng: thiết bị thứ hai hay dùng để điểm danh hộ
 const TRONG_APP = THAT && (TD_LA || MAY_TINH);
@@ -230,10 +228,10 @@ $('tep').onchange = () => {
 };
 
 /* Vị trí: chưa bật, hoặc đang ở ngoài khu vực, thì chỉ hiện cổng này, không chụp ảnh hay điền phiếu được */
-const LA_IP = /iPhone|iPod/.test(navigator.userAgent), LA_CR = /CriOS/.test(navigator.userAgent);
-const BUOC_BAT = LA_IP && !LA_CR ? ['<b>Mở khóa cho trang này:</b> bấm <svg viewBox="0 0 24 24" aria-label="biểu tượng menu trang"><rect x="4" y="4" width="16" height="9" rx="2"/><path d="M4 17h16M4 21h10"/></svg> ngay bên trái địa chỉ trang, chọn <b>Cài đặt trang web</b> (không thấy thì bấm nút ba chấm trước). Ở mục <b>Vị trí</b>, chọn <b>Cho phép</b>.', '<b>Mở khóa cho cả máy:</b> mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng, chọn <b>Trang web Safari</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
-  : LA_IP ? ['Mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng.', 'Kéo xuống, chọn <b>Chrome</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
-  : ['Vuốt từ mép trên màn hình xuống và bật <b>Vị trí</b>.', 'Trong Chrome, bấm biểu tượng ngay bên trái địa chỉ trang, chọn <b>Quyền</b>, rồi bật <b>Vị trí</b>. Có mục Vị trí chính xác thì bật luôn.', 'Quay lại đây rồi bấm nút bên dưới.'];
+const LA_IP = /iPhone|iPod/.test(navigator.userAgent), TD_IP = ([['Chrome', /CriOS/], ['Edge', /EdgiOS/], ['Firefox', /FxiOS/], ['Opera', /OPT\/|OPR\/|OPiOS/], ['DuckDuckGo', /DuckDuckGo|Ddg\//]].find(x => x[1].test(navigator.userAgent)) || [navigator.brave ? 'Brave' : ''])[0]; // rỗng là Safari
+const BUOC_BAT = LA_IP && !TD_IP ? ['<b>Mở khóa cho trang này:</b> bấm <svg viewBox="0 0 24 24" aria-label="biểu tượng menu trang"><rect x="4" y="4" width="16" height="9" rx="2"/><path d="M4 17h16M4 21h10"/></svg> ngay bên trái địa chỉ trang, chọn <b>Cài đặt trang web</b> (không thấy thì bấm nút ba chấm trước). Ở mục <b>Vị trí</b>, chọn <b>Cho phép</b>.', '<b>Mở khóa cho cả máy:</b> mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng, chọn <b>Trang web Safari</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
+  : LA_IP ? ['Mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng.', 'Kéo xuống, chọn <b>' + TD_IP + '</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
+  : ['Vuốt từ mép trên màn hình xuống và bật <b>Vị trí</b>.', 'Bấm biểu tượng ngay bên trái địa chỉ trang, chọn <b>Quyền</b>, rồi bật <b>Vị trí</b>. Có mục Vị trí chính xác thì bật luôn.', 'Quay lại đây rồi bấm nút bên dưới.'];
 let dangLay = false, phaiTai = false, roiDi = 0; // phaiTai: trình duyệt chỉ hỏi hoặc đọc lại quyền sau khi tải lại trang
 const nhoThu = n => { try { return n === undefined ? +sessionStorage.getItem('thuvt') || 0 : sessionStorage.setItem('thuvt', n); } catch (e) { return 0; } };
 function cong(kieu, chu) { // 'mo' | 'cho' | 'tuchoi' | 'chan' | 'yeu' | 'gan' | 'xa'
@@ -346,8 +344,8 @@ async function kyKhoa(d) { // phải gọi ngay khi bấm nút, trước mọi l
 function boCho() { cho = null; khoaXong = null; $('buoc').hidden = true; if (!dangGui) $('gui').textContent = 'Điểm danh'; }
 function loiKhoa(e) {
   if (e && e.name === 'InvalidStateError') return 'Điện thoại này đã đăng ký cho người khác. Mỗi điện thoại chỉ điểm danh được cho một người.';
-  if (e && e.name === 'NotAllowedError') return cho.can === 'tao' ? 'Chưa đăng ký được Face ID hoặc vân tay. Bấm lại để thử. iPhone cần bật Chuỗi khóa iCloud, Android cần có khóa màn hình.' : 'Chưa xác nhận được. Bấm lại để thử. Nếu máy không còn khóa của bạn, hãy gặp người quản lý.';
-  return 'Điện thoại này chưa dùng được Face ID hoặc vân tay trên web. Hãy bật khóa màn hình, cập nhật máy, hoặc gặp người quản lý.';
+  if (e && e.name === 'NotAllowedError') return cho.can === 'tao' ? 'Chưa đăng ký được Face ID hoặc vân tay. Bấm lại để thử. iPhone cần bật Chuỗi khóa iCloud, Android cần có khóa màn hình.' : 'Chưa xác nhận được. Bấm lại để thử. Nếu vừa đổi trình duyệt, hãy mở lại bằng trình duyệt đã dùng lần đầu. Vẫn không được thì gặp người quản lý.';
+  return 'Trình duyệt này chưa dùng được Face ID hoặc vân tay. Hãy mở link bằng Safari hoặc Chrome và bật khóa màn hình. Vẫn không được thì gặp người quản lý.';
 }
 $('phieu').onsubmit = async e => {
   e.preventDefault(); if (dangGui) return;
