@@ -14,6 +14,7 @@ button,input{font:inherit;color:inherit}
 button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border:0;border-radius:8px;background:var(--enamel);color:#fff;font-weight:600;cursor:pointer;text-align:center}
 button.sub,.btn.sub{background:none;color:var(--blue);border:1.5px solid currentColor}
 button:disabled{opacity:.6;cursor:default}
+button,label,input{touch-action:manipulation}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .app{background:var(--wall);color:var(--wallink)}
@@ -54,7 +55,7 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 .rieng{margin:0;font-size:14px;color:var(--mut);line-height:1.5}
 .cong{background:var(--bg);color:var(--ink);border-radius:10px;max-width:520px;margin:auto;padding:22px 16px 18px;display:grid;gap:12px}
 .cong svg{width:52px;height:52px;color:var(--blue)}.cong h2{font-size:34px}.cong p{margin:0}
-.cong ol{margin:0;padding-left:24px;display:grid;gap:8px}.cong ol::marker{font-weight:700}.cong button{min-height:56px;font-size:18px}
+.cong ol{margin:0;padding-left:24px;display:grid;gap:8px}.cong li::marker{font-weight:700}.cong li svg{width:24px;height:24px;vertical-align:-6px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.cong button{min-height:56px;font-size:18px}
 .xong{background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;max-width:520px;margin:auto}
 .xong img{display:block;width:100%}
 .xong>div{padding:18px 16px;display:grid;gap:12px}
@@ -208,7 +209,7 @@ async function moCam() {
     if (!v.videoWidth) throw Error('không có hình');
   } catch (e) {
     tatCam(); hienCam('dong');
-    baoCam(e.name === 'NotAllowedError' ? 'Trang chưa được dùng camera. Mở Cài đặt của máy, cho phép camera cho Safari hoặc Chrome, rồi tải lại trang.' : 'Chưa mở được camera. Đóng các ứng dụng khác đang dùng camera, rồi tải lại trang.');
+    baoCam(e.name === 'NotAllowedError' ? 'Trang chưa được dùng camera. Bấm biểu tượng bên trái địa chỉ trang, vào Cài đặt trang web, cho phép Camera, rồi tải lại trang.' : 'Chưa mở được camera. Đóng các ứng dụng khác đang dùng camera, rồi tải lại trang.');
   } finally { $('mocam').disabled = $('chuplai').disabled = false; }
 }
 function cat(nguon, w, h, lat) { // cắt vuông 800x800
@@ -230,28 +231,36 @@ $('tep').onchange = () => {
 
 /* Vị trí: chưa bật, hoặc đang ở ngoài khu vực, thì chỉ hiện cổng này, không chụp ảnh hay điền phiếu được */
 const LA_IP = /iPhone|iPod/.test(navigator.userAgent), LA_CR = /CriOS/.test(navigator.userAgent);
-const BUOC_BAT = LA_IP ? ['Mở Cài đặt của iPhone, vào Quyền riêng tư & Bảo mật, rồi Dịch vụ định vị.', 'Bật Dịch vụ định vị ở trên cùng.', 'Kéo xuống, chọn ' + (LA_CR ? 'Chrome' : 'Trang web Safari') + ', chọn Khi dùng ứng dụng và bật Vị trí chính xác.', 'Quay lại đây, bấm nút bên dưới, rồi bấm Cho phép.']
-  : ['Vuốt từ mép trên màn hình xuống và bật Vị trí.', 'Trong Chrome, bấm biểu tượng bên trái địa chỉ trang, chọn Quyền, rồi bật Vị trí.', 'Nếu có mục Vị trí chính xác thì bật luôn.', 'Quay lại đây, bấm nút bên dưới, rồi bấm Cho phép.'];
-let dangLay = false, phaiTai = false; // đã bấm Không cho phép: trình duyệt chỉ hỏi lại sau khi tải lại trang
-function cong(kieu, chu) { // 'mo' | 'cho' | 'tat' | 'yeu' | 'gan' | 'xa'
+const BUOC_BAT = LA_IP && !LA_CR ? ['<b>Mở khóa cho trang này:</b> bấm <svg viewBox="0 0 24 24" aria-label="biểu tượng menu trang"><rect x="4" y="4" width="16" height="9" rx="2"/><path d="M4 17h16M4 21h10"/></svg> ngay bên trái địa chỉ trang, chọn <b>Cài đặt trang web</b> (không thấy thì bấm nút ba chấm trước). Ở mục <b>Vị trí</b>, chọn <b>Cho phép</b>.', '<b>Mở khóa cho cả máy:</b> mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng, chọn <b>Trang web Safari</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
+  : LA_IP ? ['Mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng.', 'Kéo xuống, chọn <b>Chrome</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
+  : ['Vuốt từ mép trên màn hình xuống và bật <b>Vị trí</b>.', 'Trong Chrome, bấm biểu tượng ngay bên trái địa chỉ trang, chọn <b>Quyền</b>, rồi bật <b>Vị trí</b>. Có mục Vị trí chính xác thì bật luôn.', 'Quay lại đây rồi bấm nút bên dưới.'];
+let dangLay = false, phaiTai = false, roiDi = 0; // phaiTai: trình duyệt chỉ hỏi hoặc đọc lại quyền sau khi tải lại trang
+const nhoThu = n => { try { return n === undefined ? +sessionStorage.getItem('thuvt') || 0 : sessionStorage.setItem('thuvt', n); } catch (e) { return 0; } };
+function cong(kieu, chu) { // 'mo' | 'cho' | 'tuchoi' | 'chan' | 'yeu' | 'gan' | 'xa'
   if (!THAT) return;
   const xongRoi = daChan || !$('xong').hidden, mo = kieu === 'mo';
   $('cong').hidden = xongRoi || mo; $('man').hidden = xongRoi || !mo;
+  if (mo) nhoThu(0);
   if (xongRoi || mo) return;
   tatCam(); if (!anh) hienCam('dong');
-  phaiTai = kieu === 'tat';
-  $('ctieude').textContent = { xa: 'Bạn đang ở ngoài khu vực', yeu: 'Chưa lấy được vị trí', gan: 'Phải bật Vị trí chính xác' }[kieu] || 'Phải bật vị trí để điểm danh';
+  phaiTai = kieu === 'tuchoi' || kieu === 'chan';
+  $('ctieude').textContent = { xa: 'Bạn đang ở ngoài khu vực', yeu: 'Chưa lấy được vị trí', gan: 'Phải bật Vị trí chính xác', chan: (nhoThu() ? 'Vị trí vẫn đang bị chặn' : 'Vị trí đang bị chặn') }[kieu] || 'Phải bật vị trí để điểm danh';
   $('cchu').textContent = chu;
-  $('cbuoc').hidden = kieu === 'cho' || kieu === 'xa'; $('cbuoc').replaceChildren(...BUOC_BAT.map(t => { const l = document.createElement('li'); l.textContent = t; return l; }));
-  $('cnut').disabled = kieu === 'cho'; $('cnut').textContent = kieu === 'cho' ? 'Đang lấy vị trí…' : kieu === 'xa' ? 'Lấy lại vị trí' : 'Đã bật, thử lại';
+  $('cbuoc').hidden = /^(cho|xa|tuchoi)$/.test(kieu); $('cbuoc').innerHTML = BUOC_BAT.map(t => '<li>' + t + '</li>').join('');
+  $('cnut').disabled = kieu === 'cho'; $('cnut').textContent = { cho: nhoThu() ? 'Đang kiểm tra lại…' : 'Đang lấy vị trí…', xa: 'Lấy lại vị trí', tuchoi: 'Hỏi lại vị trí' }[kieu] || 'Đã bật, thử lại';
 }
-$('cnut').onclick = () => { if (phaiTai) { giu(); location.reload(); } else { cong('cho', 'Đang lấy vị trí, có thể mất vài giây.'); layVT(); } };
+function thuLai() { if (phaiTai) { nhoThu(nhoThu() + 1); giu(); location.reload(); } else { cong('cho', 'Đang lấy vị trí, có thể mất vài giây.'); layVT(); } }
+$('cnut').onclick = thuLai;
+document.addEventListener('visibilitychange', () => { // vừa sang Cài đặt bật vị trí rồi quay lại: tự thử luôn
+  if (document.hidden) { roiDi = Date.now(); return; }
+  if (!$('cong').hidden && !dangLay && !$('cnut').disabled && Date.now() - roiDi > 1500) thuLai();
+});
 function layVT() {
   return new Promise(xong => {
     if (!THAT) { $('vt').textContent = 'Bản xem thử không đọc được GPS. Ở app thật, tọa độ hiện tại chỗ này.'; $('layvt').hidden = true; return xong(false); }
     if (!navigator.geolocation) { $('vt').textContent = 'Trình duyệt này không hỗ trợ định vị.'; cong('yeu', 'Trình duyệt này không hỗ trợ định vị. Hãy mở link bằng Chrome hoặc Safari.'); return xong(false); }
     $('vt').textContent = 'Đang lấy vị trí…'; $('layvt').disabled = dangLay = true; vt = null; loiVT = '';
-    let tot = null, het;
+    let tot = null, het; const batDau = Date.now();
     const dung = () => { navigator.geolocation.clearWatch(id); clearTimeout(het); $('layvt').disabled = dangLay = false; };
     const chot = async () => {
       dung(); vt = { lat: tot.latitude, lng: tot.longitude, sai: tot.accuracy, luc: Date.now() }; $('layvt').textContent = 'Lấy lại'; loi('');
@@ -272,9 +281,9 @@ function layVT() {
     }, e => {
       if (tot) return;
       dung(); $('layvt').textContent = 'Thử lại';
-      const tat = e.code === 1; vt = null;
+      const tat = e.code === 1, ngam = tat && Date.now() - batDau < 700; vt = null; // từ chối ngay, không kịp hiện bảng hỏi: đang bị chặn trong cài đặt
       $('vt').textContent = tat ? 'Bạn chưa cho phép định vị.' : 'Chưa lấy được vị trí.';
-      cong(tat ? 'tat' : 'yeu', tat ? 'Máy đang tắt vị trí hoặc chưa cho trang này dùng vị trí. Làm theo các bước sau:' : 'Hãy bật vị trí, ra chỗ thoáng hoặc gần cửa sổ, rồi bấm nút bên dưới.');
+      setTimeout(() => { if (vt || dangLay) return; cong(ngam ? 'chan' : tat ? 'tuchoi' : 'yeu', ngam ? 'Trình duyệt từ chối ngay mà không hỏi bạn, nên bấm lại cũng không được. Hãy kiểm tra các chỗ sau:' : tat ? 'Bạn vừa bấm Không cho phép. Bấm nút bên dưới, khi máy hỏi thì chọn Cho phép.' : 'Hãy bật vị trí, ra chỗ thoáng hoặc gần cửa sổ, rồi bấm nút bên dưới.'); }, ngam && nhoThu() ? 700 : 0);
       xong(false);
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   });
