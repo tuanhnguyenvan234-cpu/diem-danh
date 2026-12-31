@@ -52,6 +52,9 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 .buoc{background:var(--enamel);color:#fff;border-radius:8px;padding:14px 16px}.buoc b{display:block;font:700 24px/1.15 var(--num)}.buoc p{margin:4px 0 0;line-height:1.45}
 .luu{margin:0;font-size:15px;line-height:1.45}
 .rieng{margin:0;font-size:14px;color:var(--mut);line-height:1.5}
+.cong{background:var(--bg);color:var(--ink);border-radius:10px;max-width:520px;margin:auto;padding:22px 16px 18px;display:grid;gap:12px}
+.cong svg{width:52px;height:52px;color:var(--blue)}.cong h2{font-size:34px}.cong p{margin:0}
+.cong ol{margin:0;padding-left:24px;display:grid;gap:8px}.cong ol::marker{font-weight:700}.cong button{min-height:56px;font-size:18px}
 .xong{background:var(--bg);color:var(--ink);border-radius:10px;overflow:hidden;max-width:520px;margin:auto}
 .xong img{display:block;width:100%}
 .xong>div{padding:18px 16px;display:grid;gap:12px}
@@ -60,6 +63,13 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 </style></head><body>
 <section class="app"><div>
 <header><h1 id="tieude">Điểm danh kí túc xá Huyền Trang</h1><p id="ngay"></p></header>
+<div class="cong" id="cong" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21.5s7-6.6 7-12a7 7 0 0 0-14 0c0 5.400 7 12 7 12Z"/><circle cx="12" cy="9.500" r="2.500"/></svg>
+  <h2 id="ctieude">Phải bật vị trí để điểm danh</h2>
+  <p id="cchu" role="status"></p>
+  <ol id="cbuoc" hidden></ol>
+  <button type="button" id="cnut">Bật vị trí</button>
+</div>
 <main id="man">
   <div class="khung" id="khung">
     <div class="cua" aria-hidden="true"><i></i><i></i></div>
@@ -218,20 +228,41 @@ $('tep').onchange = () => {
   i.src = u;
 };
 
-/* Vị trí */
+/* Vị trí: chưa bật, hoặc đang ở ngoài khu vực, thì chỉ hiện cổng này, không chụp ảnh hay điền phiếu được */
+const LA_IP = /iPhone|iPod/.test(navigator.userAgent), LA_CR = /CriOS/.test(navigator.userAgent);
+const BUOC_BAT = LA_IP ? ['Mở Cài đặt của iPhone, vào Quyền riêng tư & Bảo mật, rồi Dịch vụ định vị.', 'Bật Dịch vụ định vị ở trên cùng.', 'Kéo xuống, chọn ' + (LA_CR ? 'Chrome' : 'Trang web Safari') + ', chọn Khi dùng ứng dụng và bật Vị trí chính xác.', 'Quay lại đây, bấm nút bên dưới, rồi bấm Cho phép.']
+  : ['Vuốt từ mép trên màn hình xuống và bật Vị trí.', 'Trong Chrome, bấm biểu tượng bên trái địa chỉ trang, chọn Quyền, rồi bật Vị trí.', 'Nếu có mục Vị trí chính xác thì bật luôn.', 'Quay lại đây, bấm nút bên dưới, rồi bấm Cho phép.'];
+let dangLay = false, phaiTai = false; // đã bấm Không cho phép: trình duyệt chỉ hỏi lại sau khi tải lại trang
+function cong(kieu, chu) { // 'mo' | 'cho' | 'tat' | 'yeu' | 'gan' | 'xa'
+  if (!THAT) return;
+  const xongRoi = daChan || !$('xong').hidden, mo = kieu === 'mo';
+  $('cong').hidden = xongRoi || mo; $('man').hidden = xongRoi || !mo;
+  if (xongRoi || mo) return;
+  tatCam(); if (!anh) hienCam('dong');
+  phaiTai = kieu === 'tat';
+  $('ctieude').textContent = { xa: 'Bạn đang ở ngoài khu vực', yeu: 'Chưa lấy được vị trí', gan: 'Phải bật Vị trí chính xác' }[kieu] || 'Phải bật vị trí để điểm danh';
+  $('cchu').textContent = chu;
+  $('cbuoc').hidden = kieu === 'cho' || kieu === 'xa'; $('cbuoc').replaceChildren(...BUOC_BAT.map(t => { const l = document.createElement('li'); l.textContent = t; return l; }));
+  $('cnut').disabled = kieu === 'cho'; $('cnut').textContent = kieu === 'cho' ? 'Đang lấy vị trí…' : kieu === 'xa' ? 'Lấy lại vị trí' : 'Đã bật, thử lại';
+}
+$('cnut').onclick = () => { if (phaiTai) { giu(); location.reload(); } else { cong('cho', 'Đang lấy vị trí, có thể mất vài giây.'); layVT(); } };
 function layVT() {
   return new Promise(xong => {
     if (!THAT) { $('vt').textContent = 'Bản xem thử không đọc được GPS. Ở app thật, tọa độ hiện tại chỗ này.'; $('layvt').hidden = true; return xong(false); }
-    if (!navigator.geolocation) { $('vt').textContent = 'Trình duyệt này không hỗ trợ định vị. Hãy mở link bằng Chrome hoặc Safari.'; return xong(false); }
-    $('vt').textContent = 'Đang lấy vị trí…'; $('layvt').disabled = true; vt = null; loiVT = '';
+    if (!navigator.geolocation) { $('vt').textContent = 'Trình duyệt này không hỗ trợ định vị.'; cong('yeu', 'Trình duyệt này không hỗ trợ định vị. Hãy mở link bằng Chrome hoặc Safari.'); return xong(false); }
+    $('vt').textContent = 'Đang lấy vị trí…'; $('layvt').disabled = dangLay = true; vt = null; loiVT = '';
     let tot = null, het;
-    const dung = () => { navigator.geolocation.clearWatch(id); clearTimeout(het); $('layvt').disabled = false; };
+    const dung = () => { navigator.geolocation.clearWatch(id); clearTimeout(het); $('layvt').disabled = dangLay = false; };
     const chot = async () => {
       dung(); vt = { lat: tot.latitude, lng: tot.longitude, sai: tot.accuracy, luc: Date.now() }; $('layvt').textContent = 'Lấy lại'; loi('');
       const o = vt.lat.toFixed(5) + ', ' + vt.lng.toFixed(5) + ' (sai số khoảng ' + Math.round(vt.sai) + ' m)';
       $('vt').textContent = o; xong(true);
-      const lan = vt;
-      try { const k = await goi('kiemTraViTri', vt); if (lan !== vt) return; loiVT = k.ok ? '' : k.loi; $('vt').textContent = k.ok ? 'Trong khu vực, cách ký túc xá ' + k.cach + ' m' : k.loi; $('vt').classList.toggle('do', !k.ok); } catch (e) {}
+      const lan = vt, cham = setTimeout(() => { if (lan === vt && !loiVT) cong('mo'); }, 5000); // mạng chậm thì cho vào trước, máy chủ vẫn kiểm tra lại khi gửi
+      try {
+        const k = await goi('kiemTraViTri', vt); clearTimeout(cham); if (lan !== vt) return;
+        loiVT = k.ok ? '' : k.loi; $('vt').textContent = k.ok ? 'Trong khu vực, cách ký túc xá ' + k.cach + ' m' : k.loi; $('vt').classList.toggle('do', !k.ok);
+        cong(k.ok ? 'mo' : lan.sai > 1000 ? 'gan' : /ngoài khu vực/.test(k.loi) ? 'xa' : 'yeu', k.ok ? '' : lan.sai > 1000 ? 'Máy chỉ đang cho biết vị trí gần đúng, nên app không biết bạn có ở ký túc xá không.' : k.loi.replace(/^Bạn đang ở ngoài khu vực: c/, 'C'));
+      } catch (e) { clearTimeout(cham); if (lan === vt) cong('mo'); }
     };
     // Lấy vài lần trong tối đa 8 giây và giữ lần chính xác nhất
     const id = navigator.geolocation.watchPosition(p => {
@@ -241,8 +272,9 @@ function layVT() {
     }, e => {
       if (tot) return;
       dung(); $('layvt').textContent = 'Thử lại';
-      $('vt').textContent = e.code === 1 ? 'Bạn chưa cho phép định vị. Bật quyền vị trí cho trình duyệt trong Cài đặt của máy, rồi bấm Thử lại. Nếu đang mở trong Zalo, LINE hay Facebook, hãy mở link bằng Chrome hoặc Safari.'
-        : 'Chưa lấy được vị trí. Hãy bật GPS, ra chỗ thoáng rồi bấm Thử lại.';
+      const tat = e.code === 1; vt = null;
+      $('vt').textContent = tat ? 'Bạn chưa cho phép định vị.' : 'Chưa lấy được vị trí.';
+      cong(tat ? 'tat' : 'yeu', tat ? 'Máy đang tắt vị trí hoặc chưa cho trang này dùng vị trí. Làm theo các bước sau:' : 'Hãy bật vị trí, ra chỗ thoáng hoặc gần cửa sổ, rồi bấm nút bên dưới.');
       xong(false);
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   });
@@ -342,7 +374,7 @@ $('phieu').onsubmit = async e => {
   finally { dangGui = false; $('gui').disabled = false; $('gui').textContent = !cho ? 'Điểm danh' : khoaXong ? 'Gửi lại' : cho.can === 'tao' ? 'Đăng ký bằng Face ID hoặc vân tay' : 'Xác nhận bằng Face ID hoặc vân tay'; }
 };
 function xong(d, tem, kq) {
-  $('anhxong').src = tem; $('man').hidden = true; $('xong').hidden = false;
+  $('anhxong').src = tem; $('man').hidden = $('cong').hidden = true; $('xong').hidden = false;
   $('xtieude').textContent = kq ? 'Đã điểm danh lúc ' + kq.gio : 'Xem thử thành công';
   $('xchitiet').textContent = kq ? d.ten + ', ngày ' + kq.ngay + '.' + ' Cách ký túc xá ' + kq.cach + ' m.'
     : 'Đây là màn hình học sinh thấy sau khi điểm danh. Bản xem thử không lưu và không gửi gì đi.';
@@ -360,7 +392,7 @@ const homNay = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'n
 $('ngay').textContent = homNay;
 function chan(tieuDe, chiTiet) {
   daChan = true; tatCam();
-  $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('chep').hidden = false; $('nguoikhac').hidden = true;
+  $('man').hidden = $('cong').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('chep').hidden = false; $('nguoikhac').hidden = true;
   $('xtieude').textContent = tieuDe; $('xchitiet').textContent = chiTiet;
   $('chep').onclick = async () => {
     const link = location.origin + location.pathname;
@@ -369,14 +401,18 @@ function chan(tieuDe, chiTiet) {
 }
 if (MAY_TINH) chan('Hãy mở bằng điện thoại', 'App không nhận điểm danh từ máy tính và máy tính bảng. Nếu bạn đang dùng điện thoại, hãy tắt mục Trang web cho máy tính trong trình duyệt.');
 else if (TRONG_APP) chan('Hãy mở bằng Safari hoặc Chrome', 'App không nhận điểm danh từ trình duyệt ' + TD_LA + '. Sao chép link bên dưới rồi dán vào Safari hoặc Chrome.');
-else layVT();
+else {
+  cong('cho', 'App cần biết bạn đang ở ký túc xá. Khi máy hỏi, hãy bấm Cho phép.'); layVT();
+  // tắt quyền giữa chừng thì khóa lại ngay, bật lại thì tự chạy tiếp
+  try { navigator.permissions.query({ name: 'geolocation' }).then(q => { q.onchange = () => { if (THAT && !dangGui && !dangLay) layVT(); }; }).catch(() => {}); } catch (e) {}
+}
 AN_DANH.then(x => { if (x) chan('Hãy tắt chế độ ẩn danh', 'App không nhận điểm danh từ tab ẩn danh (Riêng tư). Sao chép link bên dưới, chuyển sang tab thường của Safari hoặc Chrome rồi dán vào.'); });
 if (THAT && !TRONG_APP) goi('thongTin', MAY).then(t => {
   if (t.dangNhap) $('taikhoan').textContent = ' Mỗi tài khoản Google cũng chỉ dùng cho một người, app lưu một mã ẩn danh của tài khoản.';
   nhanVe(t.ve);
   if (daChan) return;
   if (t.chuaDangNhap) loi('Bạn chưa đăng nhập Google. Hãy mở link bằng Chrome hoặc Safari, đăng nhập Google rồi thử lại.');
-  if (t.da) { $('man').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('xtieude').textContent = 'Đã điểm danh hôm nay'; $('xchitiet').textContent = t.da; }
+  if (t.da) { $('man').hidden = $('cong').hidden = true; $('xong').hidden = false; $('anhxong').hidden = true; $('xtieude').textContent = 'Đã điểm danh hôm nay'; $('xchitiet').textContent = t.da; }
   document.title = $('tieude').textContent = 'Điểm danh ' + (/^ký túc xá$/i.test(t.ten) ? 'ký túc xá' : t.ten);
   if (t.tu !== '00:00' || t.den !== '23:59') $('ngay').textContent = homNay + '. Mở từ ' + t.tu + ' đến ' + t.den + (t.mo ? '' : ', hiện đang đóng');
 }).catch(() => {});
