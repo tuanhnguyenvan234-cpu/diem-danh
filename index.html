@@ -14,7 +14,7 @@ button,input{font:inherit;color:inherit}
 button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border:0;border-radius:8px;background:var(--enamel);color:#fff;font-weight:600;cursor:pointer;text-align:center}
 button.sub,.btn.sub{background:none;color:var(--blue);border:1.5px solid currentColor}
 button:disabled{opacity:.6;cursor:default}
-button,label,input{touch-action:manipulation}
+button,label,input{touch-action:manipulation}a.btn{text-decoration:none}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .app{background:var(--wall);color:var(--wallink)}
@@ -108,6 +108,7 @@ label.o{display:grid;gap:5px;font-weight:600;font-size:15px}
 <div class="xong" id="xong" hidden>
   <img id="anhxong" alt="Ảnh điểm danh có đóng dấu tên, phòng và giờ">
   <div><h2 id="xtieude" tabindex="-1">Đã điểm danh</h2><p id="xchitiet"></p>
+  <a class="btn" id="mongoai" hidden>Mở bằng trình duyệt ngoài</a>
   <button type="button" id="chep" hidden>Sao chép link</button>
   <button type="button" class="sub" id="nguoikhac">Xem thử lại từ đầu</button></div>
 </div>
@@ -146,7 +147,7 @@ const TD_LA = (() => {
   const u = navigator.userAgent, hieu = ((navigator.userAgentData || {}).brands || []).map(b => b.brand).join(' ');
   const ds = [['Cốc Cốc', /coc_?coc|c[oố]c c[oố]c/i], ['Zalo', /Zalo/i], ['LINE', /\bLine\//i], ['Facebook', /FBAN|FBAV|FB_IAB/], ['Instagram', /Instagram/], ['WeChat', /MicroMessenger/]];
   const co = ds.find(d => d[1].test(u) || d[1].test(hieu));
-  return co ? co[0] : /; wv\)/.test(u) ? 'bên trong ứng dụng' : '';
+  return co ? co[0] : /; wv\)/.test(u) ? 'một ứng dụng khác' : '';
 })();
 const MAY_TINH = THAT && !/iPhone|iPod/.test(navigator.userAgent) && !(/Android/.test(navigator.userAgent) && /Mobile/.test(navigator.userAgent)); // máy tính, máy tính bảng: thiết bị thứ hai hay dùng để điểm danh hộ
 const TRONG_APP = THAT && (TD_LA || MAY_TINH);
@@ -227,7 +228,8 @@ $('tep').onchange = () => {
   i.src = u;
 };
 
-/* Vị trí: chưa bật, hoặc đang ở ngoài khu vực, thì chỉ hiện cổng này, không chụp ảnh hay điền phiếu được */
+/* Vị trí. KHOA_VT = true: chưa bật vị trí hoặc đang ở ngoài khu vực thì khóa cả phiếu. false: vẫn mở phiếu, máy chủ từ chối lúc gửi */
+const KHOA_VT = false;
 const LA_IP = /iPhone|iPod/.test(navigator.userAgent), TD_IP = ([['Chrome', /CriOS/], ['Edge', /EdgiOS/], ['Firefox', /FxiOS/], ['Opera', /OPT\/|OPR\/|OPiOS/], ['DuckDuckGo', /DuckDuckGo|Ddg\//]].find(x => x[1].test(navigator.userAgent)) || [navigator.brave ? 'Brave' : ''])[0]; // rỗng là Safari
 const BUOC_BAT = LA_IP && !TD_IP ? ['<b>Mở khóa cho trang này:</b> bấm <svg viewBox="0 0 24 24" aria-label="biểu tượng menu trang"><rect x="4" y="4" width="16" height="9" rx="2"/><path d="M4 17h16M4 21h10"/></svg> ngay bên trái địa chỉ trang, chọn <b>Cài đặt trang web</b> (không thấy thì bấm nút ba chấm trước). Ở mục <b>Vị trí</b>, chọn <b>Cho phép</b>.', '<b>Mở khóa cho cả máy:</b> mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng, chọn <b>Trang web Safari</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
   : LA_IP ? ['Mở Cài đặt của iPhone, vào Quyền riêng tư &amp; Bảo mật, rồi Dịch vụ định vị. Bật ở trên cùng.', 'Kéo xuống, chọn <b>' + TD_IP + '</b>, chọn <b>Khi dùng ứng dụng</b> và bật <b>Vị trí chính xác</b>.', 'Quay lại đây rồi bấm nút bên dưới.']
@@ -235,7 +237,7 @@ const BUOC_BAT = LA_IP && !TD_IP ? ['<b>Mở khóa cho trang này:</b> bấm <sv
 let dangLay = false, phaiTai = false, roiDi = 0; // phaiTai: trình duyệt chỉ hỏi hoặc đọc lại quyền sau khi tải lại trang
 const nhoThu = n => { try { return n === undefined ? +sessionStorage.getItem('thuvt') || 0 : sessionStorage.setItem('thuvt', n); } catch (e) { return 0; } };
 function cong(kieu, chu) { // 'mo' | 'cho' | 'tuchoi' | 'chan' | 'yeu' | 'gan' | 'xa'
-  if (!THAT) return;
+  if (!THAT || !KHOA_VT) return;
   const xongRoi = daChan || !$('xong').hidden, mo = kieu === 'mo';
   $('cong').hidden = xongRoi || mo; $('man').hidden = xongRoi || !mo;
   if (mo) nhoThu(0);
@@ -280,7 +282,7 @@ function layVT() {
       if (tot) return;
       dung(); $('layvt').textContent = 'Thử lại';
       const tat = e.code === 1, ngam = tat && Date.now() - batDau < 700; vt = null; // từ chối ngay, không kịp hiện bảng hỏi: đang bị chặn trong cài đặt
-      $('vt').textContent = tat ? 'Bạn chưa cho phép định vị.' : 'Chưa lấy được vị trí.';
+      $('vt').textContent = tat ? 'Chưa được dùng vị trí. Bấm biểu tượng bên trái địa chỉ trang, vào cài đặt hoặc quyền của trang web, cho phép Vị trí, rồi tải lại trang. Nhớ bật vị trí của điện thoại.' : 'Chưa lấy được vị trí. Hãy bật GPS, ra chỗ thoáng rồi bấm Thử lại.';
       setTimeout(() => { if (vt || dangLay) return; cong(ngam ? 'chan' : tat ? 'tuchoi' : 'yeu', ngam ? 'Trình duyệt từ chối ngay mà không hỏi bạn, nên bấm lại cũng không được. Hãy kiểm tra các chỗ sau:' : tat ? 'Bạn vừa bấm Không cho phép. Bấm nút bên dưới, khi máy hỏi thì chọn Cho phép.' : 'Hãy bật vị trí, ra chỗ thoáng hoặc gần cửa sổ, rồi bấm nút bên dưới.'); }, ngam && nhoThu() ? 700 : 0);
       xong(false);
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
@@ -407,7 +409,13 @@ function chan(tieuDe, chiTiet) {
   };
 }
 if (MAY_TINH) chan('Hãy mở bằng điện thoại', 'App không nhận điểm danh từ máy tính và máy tính bảng. Nếu bạn đang dùng điện thoại, hãy tắt mục Trang web cho máy tính trong trình duyệt.');
-else if (TRONG_APP) chan('Hãy mở bằng Safari hoặc Chrome', 'App không nhận điểm danh từ trình duyệt ' + TD_LA + '. Sao chép link bên dưới rồi dán vào Safari hoặc Chrome.');
+else if (TD_LA === 'Cốc Cốc') chan('Hãy mở bằng trình duyệt khác', 'App không nhận điểm danh từ Cốc Cốc. Sao chép link bên dưới rồi dán vào Safari, Chrome hoặc trình duyệt khác.');
+else if (TRONG_APP) {
+  chan('Hãy mở bằng trình duyệt ngoài', 'Bạn đang mở link bên trong ' + TD_LA + ', ở đây không điểm danh được. Bấm nút dưới để mở bằng trình duyệt của điện thoại. Nếu không có gì hiện ra, sao chép link rồi dán vào trình duyệt.');
+  const dc = location.host + location.pathname; // Android: trình duyệt mặc định của máy. iPhone: Safari
+  $('mongoai').href = /Android/.test(navigator.userAgent) ? 'intent://' + dc + '#Intent;scheme=https;end' : 'x-safari-https://' + dc;
+  $('mongoai').hidden = false; $('chep').classList.add('sub');
+}
 else {
   cong('cho', 'App cần biết bạn đang ở ký túc xá. Khi máy hỏi, hãy bấm Cho phép.'); layVT();
   // tắt quyền giữa chừng thì khóa lại ngay, bật lại thì tự chạy tiếp
